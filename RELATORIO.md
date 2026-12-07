@@ -1,0 +1,77 @@
+# Relatório Técnico – Refatoração do `SubscriptionBillingService`
+
+**Universidade Federal de Goiás – Instituto de Informática (INF)**
+Implantação e Entrega de Software – 2026/2
+Professora: Sofia Costa Paiva
+Curso: Engenharia de Software
+Aluno: Kesley Soares
+Repositório: <https://github.com/kesleys/Atividade-Refatoracao>
+
+---
+
+## 1. Diagnóstico do Débito Técnico
+
+### 1.1 Escopo da análise
+
+A análise foi feita sobre o código legado **original**, versionado sem nenhuma
+alteração no commit 1 (`b991260`), arquivo
+[`src/main/java/com/saas/billing/SubscriptionBillingService.java`](https://github.com/kesleys/Atividade-Refatoracao/blob/b991260/src/main/java/com/saas/billing/SubscriptionBillingService.java).
+Todos os números de linha abaixo se referem a essa versão.
+
+A classe possui um único método público, `processMonthlyBilling` (linhas 18–105),
+responsável por: converter a data de cadastro, calcular o tempo de assinatura,
+aplicar descontos de fidelidade, desconto para ONGs, cupons promocionais,
+multa/juros por atraso, consultar o cliente no PostgreSQL, "cobrar" o cartão,
+gravar a fatura, montar o e-mail de recibo e devolver um log textual.
+
+### 1.2 Matriz de Code Smells e Violações Arquiteturais
+
+| # | Linha / Trecho afetado | Code Smell ou princípio violado | "Juros": impacto na manutenibilidade e na entrega contínua | Refatoração proposta (catálogo) |
+|---|---|---|---|---|
+| 1 | **18–105** – método `processMonthlyBilling` inteiro (~88 linhas, ~16 pontos de decisão) | **Long Method** / **God Method** e **alta complexidade ciclomática** | Qualquer mudança (um novo cupom, um novo texto de e-mail) obriga a abrir e entender o método inteiro, e o risco de regressão é alto. Como há muitos caminhos de execução, testar tudo é caro, e sem testes cada deploy depende de verificação manual. Também gera conflitos de merge frequentes, porque todo o time altera o mesmo método, o que atrasa a integração contínua. | *Extract Method*, *Extract Class*; o método vira uma fachada de alto nível |
+| 2 | **12–106** – classe `SubscriptionBillingService` | **Violação do Single Responsibility Principle (SRP)** / **Divergent Change** | A classe tem pelo menos cinco motivos para mudar: regras de preço, persistência, pagamento, notificação e log. Trocar o provedor de e-mail obriga a recompilar, retestar e reimplantar o motor de preços. Mudanças sem relação entre si saem no mesmo artefato, o que aumenta o tamanho e o risco de cada release e impede entregas pequenas e independentes. | *Extract Class* (`PricingCalculator`, adaptadores de infraestrutura) |
+| 3 | **18–20** – `processMonthlyBilling(String customerId, String planType, double basePrice, String signupDateStr, int overdueDays, String promoCode, boolean isNonProfit, String paymentCardToken)` | **Long Parameter List** (8 parâmetros) / **Data Clumps** | São quatro `String` seguidas, que o compilador aceita em qualquer ordem: trocar `promoCode` por `paymentCardToken` compila e só falha em produção. Cada novo dado de entrada muda a assinatura e quebra todos os chamadores e testes de uma vez, o que impede uma evolução compatível e incremental. | *Introduce Parameter Object* (`BillingCommand`) |
+| 4 | **18, 29–57, 77, 85, 94** – dinheiro como `double` (`basePrice`, `calculatedPrice`, `penalty`, `dailyInterest`); **18–19, 24** – data como `String` (`signupDateStr`) | **Primitive Obsession** | Valores financeiros calculados em ponto flutuante binário acumulam erro de arredondamento (ex.: `R$ 84.99999999999999` no recibo e na fatura). Não existe uma regra única de arredondamento, então cada trecho arredonda (ou não) do seu jeito. A validação fica espalhada: uma data inválida só explode em tempo de execução, na linha 24. Isso gera defeitos de faturamento difíceis de reproduzir e corrigidos com hotfix em produção. | *Replace Primitive with Object* (`Money` imutável), `LocalDate` na entrada |
+| 5 | **25** – `LocalDate today = LocalDate.now();` (usado em 27 e 42) | **Dependência oculta e estática do relógio do sistema** (código não determinístico) | O resultado depende do dia em que o código roda: o cupom `BLACKFRIDAY` só pode ser testado em novembro, e o desconto de fidelidade muda conforme a data da execução. Os testes ficam **flaky**: passam hoje e falham no mês seguinte no pipeline de CI sem nenhuma mudança de código, o que destrói a confiança na esteira. | *Parameterize* / injeção de `java.time.Clock` |
+| 6 | **59–63** – `DriverManager.getConnection(DB_URL, ...)` e `SELECT` dentro da regra de negócio; **82–87** – `INSERT INTO invoices` | **Dependência direta de I/O** / **violação do Dependency Inversion Principle (DIP)** (regra de alto nível depende de detalhe de infraestrutura) | É impossível executar qualquer teste unitário sem um PostgreSQL rodando em `localhost:5432` com o schema criado. A CI fica lenta e frágil, ou simplesmente não tem testes. Trocar o banco ou usar um *fake* exige reescrever a regra de negócio. Isso viola diretamente a restrição de que a CI rode os testes sem infraestrutura externa. | *Extract Interface* (`CustomerRepository`, `InvoiceRepository`) + injeção pelo construtor |
+| 7 | **89–96** – `new SimpleEmail()` com host `smtp.empresa.com`, porta 587 e remetente fixos no código | **Acoplamento direto a serviço externo (SMTP)** / violação do DIP / **configuração hard-coded** | A regra de negócio fica presa à biblioteca commons-email e a um servidor específico. Não dá para testar o envio sem um SMTP real, nem ter configurações diferentes por ambiente (dev, homologação, produção). Trocar de provedor (ex.: SES, SendGrid) exige mexer no serviço de cobrança, um deploy de alto risco para uma mudança de infraestrutura. | *Extract Interface* (`NotificationService`) + adaptador `SmtpNotificationService` |
+| 8 | **14–16** – `DB_URL`, `DB_USER = "admin"`, `DB_PASS = "admin123"` | **Segredos/credenciais hard-coded** (violação do *Twelve-Factor App* – Config) | A senha do banco fica exposta no repositório e em todo o histórico do Git. O mesmo binário não pode ser promovido entre ambientes, porque cada ambiente precisaria de um build diferente. Trocar a senha exige alterar o código e reimplantar. Isso impede o princípio de "build once, deploy many" da entrega contínua. | *Move Field* para o adaptador JDBC + configuração externa (variáveis de ambiente) |
+| 9 | **100–102** – `catch (Exception e) { logs.add("Erro fatal no processamento: " + e.getMessage()); }` | **Erros mascarados / catch genérico** (*Swallowed Exception*, *Pokémon Exception Handling*) | Qualquer falha (banco fora do ar, SQL inválido, `NullPointerException`, e-mail inválido) vira uma linha de texto e o método "termina com sucesso". O chamador não sabe que a cobrança falhou, e a fatura pode ficar gravada sem recibo ou o contrário (estado inconsistente). Monitoramento e alertas não detectam o problema, o que eleva o MTTR, e um rollback automático baseado em erros nunca dispara. | Remover o catch genérico; exceções específicas tratadas nos adaptadores; *Replace Error Code with Exception* |
+| 10 | **96** – `// emailSender.send();` e **98** – `logs.add("E-mail disparado para: " + email);` | **Dead Code** / código comentado e **log enganoso** | O log afirma que o e-mail foi enviado, mas a linha que envia está comentada: o recibo **nunca** é enviado. Quem mantém o código não sabe se a linha está desativada de propósito ou se é um esquecimento. O comportamento real diverge do observado, o que confunde quem investiga incidentes e polui as revisões de código. | *Remove Dead Code*; o envio passa a ser responsabilidade explícita da porta `NotificationService` |
+| 11 | **31–57** – literais `24`, `12`, `0.15`, `0.10`, `0.70`, `"BLACKFRIDAY"`, `11`, `30.0`, `"WELCOME10"`, `1`, `0.90`, `0.02`, `0.001`; **69** `"ACTIVE"`; **86** `"PAID"`/`"FAILED"` | **Magic Numbers / Magic Strings** | As regras de negócio não têm nome: é preciso deduzir que `0.70` significa "30% para ONGs". Uma mudança de percentual exige caçar literais pelo código, e um erro de digitação em `"ACTIVE"` não é detectado pelo compilador. Isso dificulta a auditoria financeira e a revisão de código, e cada ajuste comercial se torna uma mudança arriscada. | *Replace Magic Literal* (constantes/enums nomeados) |
+| 12 | **75–80** – `if (paymentCardToken != null && paymentCardToken.startsWith("tok_"))` decide se o pagamento foi aprovado | **Responsabilidade de infraestrutura no domínio** / **Inappropriate Intimacy** com o formato do gateway | A "integração" com o gateway de pagamento é uma regra fixa misturada ao cálculo. Não há como plugar um gateway real (Stripe, PagSeguro) ou simular recusas e timeouts em testes sem alterar a classe central. Novas formas de pagamento obrigam a alterar e reimplantar o núcleo financeiro. | *Extract Interface* (`PaymentGateway`) + adaptador que preserva a regra atual |
+| 13 | **61–63, 83–87** – `PreparedStatement` e `ResultSet` criados sem *try-with-resources* | **Resource Leak** (gestão manual de recursos) | Apenas a `Connection` é fechada; *statements* e *result sets* dependem do coletor de lixo. Sob carga, isso pode esgotar cursores e conexões do banco, causando falhas intermitentes em produção que nenhum teste unitário detecta. | *Move Method* para o adaptador JDBC com *try-with-resources* |
+| 14 | **18, 22, 104** – o retorno é `List<String>` com mensagens de log como resultado do negócio | **Primitive Obsession na saída** (strings como contrato) | O chamador só sabe se o pagamento foi aprovado analisando o texto da mensagem. Qualquer ajuste de redação (ou de formatação do valor) quebra os consumidores e os testes. Não há um resultado tipado para integrar com outros serviços, o que torna os contratos frágeis entre versões. | Manter as mensagens (compatibilidade) e encapsular a geração em métodos nomeados; resultado tipado em evolução futura |
+| 15 | **18** – parâmetro `planType` recebido e **nunca utilizado** | **Speculative Generality** / parâmetro morto | Quem lê o código supõe que o plano influencia o preço, mas não influencia. Isso leva a decisões erradas na manutenção e obriga os chamadores a fornecer um dado inútil. | Encapsular no `BillingCommand` e documentar; candidato a remoção futura |
+
+### 1.3 Comportamentos legados que devem ser preservados
+
+A restrição da diretoria é que **nenhum comportamento de negócio existente pode
+ser quebrado**. Durante o diagnóstico foram identificados comportamentos
+peculiares, possivelmente defeitos, que **serão preservados** pela refatoração
+e cobertos por testes de caracterização. A correção deles é uma decisão de
+negócio fora do escopo desta janela de manutenção:
+
+1. **Ordem de aplicação dos ajustes:** fidelidade (sobre o preço base) → ONG
+   (×0,70) → cupom → multa e juros por atraso → piso em zero.
+2. **Cálculo de meses ativos** considera apenas ano e mês, ignorando o dia
+   (linha 27).
+3. **`WELCOME10`** vale para `monthsActive <= 1`, inclusive valores negativos
+   (data de cadastro no futuro).
+4. **Multa e juros** são calculados sobre o valor já com descontos e **antes**
+   do piso em zero.
+5. **Pagamento recusado** ainda grava a fatura (`FAILED`) e gera a mensagem de
+   e-mail (linhas 79–98).
+6. **Cliente inexistente** devolve a lista de logs vazia, sem nenhuma mensagem
+   (o `if (rs.next())` da linha 65 não tem `else`).
+7. **Cliente inativo** interrompe o fluxo antes da cobrança, sem gravar fatura.
+
+---
+
+## 2. Refatoração
+
+> Seção a ser preenchida nas próximas etapas (issues #4 a #8).
+
+## 3. Métricas: antes vs. depois
+
+> Seção a ser preenchida (issues #3 e #10).
