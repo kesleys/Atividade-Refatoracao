@@ -138,7 +138,31 @@ como correção de apresentação de valores monetários.
 
 ### 2.3 Extração de Classes e Métodos (commit 4)
 
-> Seção a ser preenchida no commit 4 (issue #7).
+| Operação do catálogo (Fowler) | Onde | Atalho equivalente na IDE (IntelliJ IDEA) |
+|---|---|---|
+| *Extract Class* | Regras matemáticas de precificação → [`PricingCalculator`](src/main/java/com/saas/billing/domain/PricingCalculator.java) | `Refactor → Extract Delegate` |
+| *Extract Method* | `applyLoyaltyDiscount`, `applyNonProfitDiscount`, `applyPromoCode`, `applyOverdueCharges`, `calculateMonthsActive`, `chargeCustomer`, `notifyCustomer` | `Refactor → Extract Method` (`Ctrl+Alt+M`) |
+| *Replace Magic Literal* | Constantes simbólicas em `PricingCalculator` (`LOYALTY_TWO_YEARS_DISCOUNT_RATE`, `NON_PROFIT_FACTOR`, `PROMO_BLACKFRIDAY`, `OVERDUE_PENALTY_RATE`, etc.) | `Refactor → Introduce Constant` (`Ctrl+Alt+C`) |
+| *Remove Dead Code* | Remoção da sobrecarga transitória `@Deprecated` de 8 parâmetros após migração para `BillingCommand` | `Safe Delete` (`Alt+Delete`) |
+
+**Decisões de projeto**
+
+- **Domínio puro em `PricingCalculator`:** nenhuma dependência de I/O ou
+  `LocalDate.now()`. A data de referência entra como parâmetro de
+  `calculate(BillingCommand, LocalDate)`, permitindo testar todas as regras
+  com testes unitários puros (sem mocks nem fakes).
+- **Fachada de alto nível:** `SubscriptionBillingService.processMonthlyBilling`
+  foi reduzido de **88 linhas (CCN 18)** para **22 linhas totais / 18 NLOC (CCN 3)**,
+  atendendo com folga ao teto de 25 linhas. Ele apenas orquestra o fluxo:
+  calcular preço → buscar cliente → verificar status → cobrar → salvar fatura →
+  notificar.
+- **Suíte verde e CI sem infraestrutura externa:** 33 testes unitários
+  (`MoneyTest`, `BillingCommandTest`, `PricingCalculatorTest`,
+  `TokenPrefixPaymentGatewayTest`, `SubscriptionBillingServiceTest`) executam em
+  menos de 1 segundo via `mvn verify` e no workflow GitHub Actions
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml), sem PostgreSQL nem
+  servidor SMTP, gerando relatório de cobertura com **JaCoCo** (100 % no
+  orquestrador, 98,6 % no domínio, 100 % nas portas).
 
 ### 2.4 Remoção de Código Morto e Limpeza de Erros Mascarados (commit 3)
 

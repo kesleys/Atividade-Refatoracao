@@ -88,6 +88,24 @@ class SubscriptionBillingServiceTest {
     }
 
     @Test
+    @DisplayName("cliente ativo com token nulo gera fatura FAILED e mantém comportamento legado")
+    void activeCustomerNullTokenDeclinedPayment() {
+        customerRepository.put(new Customer("c1", "ana@empresa.com", "ACTIVE"));
+        BillingCommand cmd = new BillingCommand(
+                "c1", "PRO", Money.of("100.00"), LocalDate.of(2026, 5, 10),
+                0, null, false, null);
+
+        List<String> logs = service.processMonthlyBilling(cmd);
+
+        assertEquals(List.of(
+                "Falha no pagamento do cartão para: c1",
+                "E-mail disparado para: ana@empresa.com"
+        ), logs);
+        assertEquals(List.of(new Invoice("c1", Money.of("100.00"), Invoice.Status.FAILED)),
+                invoiceRepository.savedInvoices());
+    }
+
+    @Test
     @DisplayName("cliente inativo cancela cobrança sem gravar fatura nem enviar e-mail")
     void inactiveCustomerCancelsBilling() {
         customerRepository.put(new Customer("c2", "bob@empresa.com", "SUSPENDED"));

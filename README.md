@@ -1,5 +1,7 @@
 # SaaS Billing Co. – Atividade Prática: Refatoração
 
+[![CI](https://github.com/kesleys/Atividade-Refatoracao/actions/workflows/ci.yml/badge.svg)](https://github.com/kesleys/Atividade-Refatoracao/actions/workflows/ci.yml)
+
 Universidade Federal de Goiás – Instituto de Informática (INF)
 Implantação e Entrega de Software – 2026/2 – Profª Sofia Costa Paiva
 Curso: Engenharia de Software
