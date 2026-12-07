@@ -110,6 +110,56 @@ valor gravado na fatura passam a usar **duas casas decimais**
 (`R$ 85.0` → `R$ 85.00`; `R$ 84.9915` → `R$ 84.99`). Essa mudança foi aprovada
 como correção de apresentação de valores monetários.
 
+### 2.2 Inversão de Dependência e Desacoplamento de I/O (commit 3)
+
+| Operação do catálogo (Fowler) | Onde | Atalho equivalente na IDE (IntelliJ IDEA) |
+|---|---|---|
+| *Extract Interface* | Portas [`CustomerRepository`](src/main/java/com/saas/billing/port/CustomerRepository.java), [`InvoiceRepository`](src/main/java/com/saas/billing/port/InvoiceRepository.java), [`PaymentGateway`](src/main/java/com/saas/billing/port/PaymentGateway.java) e [`NotificationService`](src/main/java/com/saas/billing/port/NotificationService.java) | `Refactor → Extract Interface` |
+| *Extract Class* / *Move Method* | Adaptadores em `com.saas.billing.infrastructure` (`JdbcCustomerRepository`, `JdbcInvoiceRepository`, `TokenPrefixPaymentGateway`, `SmtpNotificationService`) | `Refactor → Extract Delegate` / `Move` (`F6`) |
+| *Replace Primitive with Object* | `ResultSet` → [`Customer`](src/main/java/com/saas/billing/domain/Customer.java); `boolean paymentSuccess` → [`PaymentStatus`](src/main/java/com/saas/billing/domain/PaymentStatus.java); `PAID`/`FAILED` → [`Invoice`](src/main/java/com/saas/billing/domain/Invoice.java) | `Refactor → Type Migration` (`Ctrl+Shift+F6`) |
+| *Introduce Parameter* / Injeção de Dependência | Construtor de `SubscriptionBillingService` recebe as 4 portas + `java.time.Clock` | `Refactor → Introduce Parameter` (`Ctrl+Alt+P`) |
+
+**Decisões de projeto**
+
+- **Separação de `InvoiceRepository`:** além das três interfaces pedidas
+  (`CustomerRepository`, `PaymentGateway`, `NotificationService`), a persistência
+  da fatura foi isolada em `InvoiceRepository` para respeitar o SRP (leitura de
+  clientes e gravação de faturas pertencem a agregados distintos).
+- **Externalização de credenciais:** `DB_URL`, `DB_USER`, `DB_PASS` e os dados
+  do SMTP deixaram o código-fonte e passaram a ser encapsulados em
+  `DatabaseConfig` e `SmtpConfig` (carregados via variáveis de ambiente em
+  produção).
+- **Determinismo temporal:** `LocalDate.now()` foi substituído por
+  `LocalDate.now(clock)`. Nos testes, `Clock.fixed(...)` garante 100 % de
+  determinismo para descontos de fidelidade e cupom `BLACKFRIDAY`.
+- **Fakes em memória:** `InMemoryCustomerRepository`, `InMemoryInvoiceRepository`
+  e `InMemoryNotificationService` permitem rodar todos os testes do serviço sem
+  PostgreSQL nem servidor SMTP.
+
+### 2.3 Extração de Classes e Métodos (commit 4)
+
+> Seção a ser preenchida no commit 4 (issue #7).
+
+### 2.4 Remoção de Código Morto e Limpeza de Erros Mascarados (commit 3)
+
+| Operação do catálogo (Fowler) | Onde | Atalho equivalente na IDE (IntelliJ IDEA) |
+|---|---|---|
+| *Remove Dead Code* | Remoção de `// emailSender.send();` (linha 96 do legado) e imports não utilizados | `Optimize Imports` (`Ctrl+Alt+O`) / edição direta |
+| *Replace Error Code with Exception* | Remoção do `catch (Exception e)` genérico (linhas 100–102); lançamento de [`InfrastructureException`](src/main/java/com/saas/billing/port/InfrastructureException.java) nos adaptadores | `Refactor → Extract Class` |
+
+**Decisões de projeto**
+
+- **Política de falhas de infraestrutura:** nenhum erro de banco ou SMTP é mais
+  engolido em uma linha de log. `JdbcCustomerRepository` e `JdbcInvoiceRepository`
+  capturam exclusivamente `SQLException` (com *try-with-resources* em
+  `Connection`, `PreparedStatement` e `ResultSet`, corrigindo os 3 vazamentos de
+  recursos apontados pelo PMD) e relançam `InfrastructureException` preservando a
+  causa. `SmtpNotificationService` faz o mesmo com `EmailException`.
+- **Envio real na porta de notificação:** no código legado, `// emailSender.send();`
+  estava comentado enquanto o log afirmava `"E-mail disparado para: ..."`. Com a
+  extração da porta `NotificationService`, o adaptador SMTP executa o envio real
+  e os testes utilizam `InMemoryNotificationService` sem depender de rede.
+
 ## 3. Métricas: antes vs. depois
 
 ### 3.1 Metodologia
