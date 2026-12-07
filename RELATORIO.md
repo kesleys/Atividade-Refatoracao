@@ -81,7 +81,7 @@ As métricas são coletadas pelo script reproduzível
 
 | Ferramenta | Versão | O que mede |
 |---|---|---|
-| [lizard](https://github.com/terryyin/lizard) | 1.17 | NLOC, complexidade ciclomática (CCN), nº de parâmetros e comprimento de cada método |
+| [lizard](https://github.com/terryyin/lizard) | 1.26.1 | NLOC, complexidade ciclomática (CCN), nº de parâmetros e comprimento de cada método |
 | [PMD](https://pmd.github.io/) | 7.9.0 | Complexidade cognitiva, NPath e violações das categorias *bestpractices*, *design* e *errorprone* |
 | `grep` / `find` (no script) | – | `catch (Exception)`, `LocalDate.now()`, imports de I/O no domínio, código comentado, testes |
 | JaCoCo | – | Cobertura de testes (a partir da introdução da suíte) |
