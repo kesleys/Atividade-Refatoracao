@@ -1,0 +1,73 @@
+================================================
+  NLOC    CCN   token  PARAM  length  location  
+------------------------------------------------
+       3      1     17      2       3 InfrastructureException::InfrastructureException@14-16@src/main/java/com/saas/billing/port/InfrastructureException.java
+       6      1     25      0       6 DatabaseConfig::fromEnvironment@21-26@src/main/java/com/saas/billing/infrastructure/DatabaseConfig.java
+       7      3     43      1       7 DatabaseConfig::requireEnv@28-34@src/main/java/com/saas/billing/infrastructure/DatabaseConfig.java
+       7      3     44      2       7 TokenPrefixPaymentGateway::charge@17-23@src/main/java/com/saas/billing/infrastructure/TokenPrefixPaymentGateway.java
+       6      1     45      0       6 SmtpConfig::fromEnvironment@20-25@src/main/java/com/saas/billing/infrastructure/SmtpConfig.java
+       7      3     43      1       7 SmtpConfig::requireEnv@27-33@src/main/java/com/saas/billing/infrastructure/SmtpConfig.java
+       3      1     20      1       3 JdbcCustomerRepository::JdbcCustomerRepository@21-23@src/main/java/com/saas/billing/infrastructure/JdbcCustomerRepository.java
+      14      3    131      1      14 JdbcCustomerRepository::findById@26-39@src/main/java/com/saas/billing/infrastructure/JdbcCustomerRepository.java
+       3      1     20      1       3 JdbcInvoiceRepository::JdbcInvoiceRepository@20-22@src/main/java/com/saas/billing/infrastructure/JdbcInvoiceRepository.java
+      12      2    135      1      12 JdbcInvoiceRepository::save@25-36@src/main/java/com/saas/billing/infrastructure/JdbcInvoiceRepository.java
+       3      1     20      1       3 SmtpNotificationService::SmtpNotificationService@17-19@src/main/java/com/saas/billing/infrastructure/SmtpNotificationService.java
+      16      2    119      2      16 SmtpNotificationService::sendInvoiceReceipt@22-37@src/main/java/com/saas/billing/infrastructure/SmtpNotificationService.java
+       3      1     10      0       3 PaymentStatus::isApproved@8-10@src/main/java/com/saas/billing/domain/PaymentStatus.java
+       3      1     14      1       3 Money::of@30-32@src/main/java/com/saas/billing/domain/Money.java
+       3      1     18      1       3 Money::of@34-36@src/main/java/com/saas/billing/domain/Money.java
+       3      1     19      1       3 Money::of@42-44@src/main/java/com/saas/billing/domain/Money.java
+       3      1     21      1       3 Money::plus@46-48@src/main/java/com/saas/billing/domain/Money.java
+       3      1     21      1       3 Money::minus@50-52@src/main/java/com/saas/billing/domain/Money.java
+       3      1     19      1       3 Money::times@54-56@src/main/java/com/saas/billing/domain/Money.java
+       3      1     18      1       3 Money::times@58-60@src/main/java/com/saas/billing/domain/Money.java
+       3      1     14      0       3 Money::isNegative@62-64@src/main/java/com/saas/billing/domain/Money.java
+       3      2     14      0       3 Money::nonNegative@67-69@src/main/java/com/saas/billing/domain/Money.java
+       3      1     19      0       3 Money::roundedToCents@72-74@src/main/java/com/saas/billing/domain/Money.java
+       3      1     17      1       3 Money::compareTo@77-79@src/main/java/com/saas/billing/domain/Money.java
+       3      2     24      1       3 Money::equals@83-85@src/main/java/com/saas/billing/domain/Money.java
+       3      1     16      0       3 Money::hashCode@88-90@src/main/java/com/saas/billing/domain/Money.java
+       3      1     19      0       3 Money::toString@94-96@src/main/java/com/saas/billing/domain/Money.java
+       3      1     13      0       3 Customer::isActive@21-23@src/main/java/com/saas/billing/domain/Customer.java
+       3      2     21      0       3 BillingCommand::hasPromoCode@38-40@src/main/java/com/saas/billing/domain/BillingCommand.java
+       3      2     36      3       3 Invoice::of@23-25@src/main/java/com/saas/billing/domain/Invoice.java
+      10      1    106      2      13 PricingCalculator::calculate@38-50@src/main/java/com/saas/billing/domain/PricingCalculator.java
+       4      1     39      2       4 PricingCalculator::calculateMonthsActive@53-56@src/main/java/com/saas/billing/domain/PricingCalculator.java
+       9      3     55      2       9 PricingCalculator::applyLoyaltyDiscount@58-66@src/main/java/com/saas/billing/domain/PricingCalculator.java
+       3      2     22      2       3 PricingCalculator::applyNonProfitDiscount@68-70@src/main/java/com/saas/billing/domain/PricingCalculator.java
+      14      6     94      4      14 PricingCalculator::applyPromoCode@72-85@src/main/java/com/saas/billing/domain/PricingCalculator.java
+       8      2     59      2       8 PricingCalculator::applyOverdueCharges@87-94@src/main/java/com/saas/billing/domain/PricingCalculator.java
+       8      1     37      5       8 SubscriptionBillingService::SubscriptionBillingService@30-37@src/main/java/com/saas/billing/SubscriptionBillingService.java
+      14      1    100      6      14 SubscriptionBillingService::SubscriptionBillingService@39-52@src/main/java/com/saas/billing/SubscriptionBillingService.java
+      18      3    156      1      22 SubscriptionBillingService::processMonthlyBilling@54-75@src/main/java/com/saas/billing/SubscriptionBillingService.java
+       9      2     70      3       9 SubscriptionBillingService::chargeCustomer@77-85@src/main/java/com/saas/billing/SubscriptionBillingService.java
+       4      1     42      3       4 SubscriptionBillingService::notifyCustomer@87-90@src/main/java/com/saas/billing/SubscriptionBillingService.java
+18 file analyzed.
+==============================================================
+NLOC    Avg.NLOC  AvgCCN  Avg.token  function_cnt    file
+--------------------------------------------------------------
+      5       0.0     0.0        0.0         0     src/main/java/com/saas/billing/port/InvoiceRepository.java
+      5       0.0     0.0        0.0         0     src/main/java/com/saas/billing/port/NotificationService.java
+      6       0.0     0.0        0.0         0     src/main/java/com/saas/billing/port/PaymentGateway.java
+      7       3.0     1.0       17.0         1     src/main/java/com/saas/billing/port/InfrastructureException.java
+      6       0.0     0.0        0.0         0     src/main/java/com/saas/billing/port/CustomerRepository.java
+     22       6.5     2.0       34.0         2     src/main/java/com/saas/billing/infrastructure/DatabaseConfig.java
+     16       7.0     3.0       44.0         1     src/main/java/com/saas/billing/infrastructure/TokenPrefixPaymentGateway.java
+     21       6.5     2.0       44.0         2     src/main/java/com/saas/billing/infrastructure/SmtpConfig.java
+     33       8.5     2.0       75.5         2     src/main/java/com/saas/billing/infrastructure/JdbcCustomerRepository.java
+     30       7.5     1.5       77.5         2     src/main/java/com/saas/billing/infrastructure/JdbcInvoiceRepository.java
+     31       9.5     1.5       69.5         2     src/main/java/com/saas/billing/infrastructure/SmtpNotificationService.java
+      8       3.0     1.0       10.0         1     src/main/java/com/saas/billing/domain/PaymentStatus.java
+     58       3.0     1.1       18.1        14     src/main/java/com/saas/billing/domain/Money.java
+     11       3.0     1.0       13.0         1     src/main/java/com/saas/billing/domain/Customer.java
+     20       3.0     2.0       21.0         1     src/main/java/com/saas/billing/domain/BillingCommand.java
+     12       3.0     2.0       36.0         1     src/main/java/com/saas/billing/domain/Invoice.java
+     68       8.0     2.5       62.5         6     src/main/java/com/saas/billing/domain/PricingCalculator.java
+     78      10.6     1.6       81.0         5     src/main/java/com/saas/billing/SubscriptionBillingService.java
+
+===============================================================================================================
+No thresholds exceeded (cyclomatic_complexity > 15 or length > 1000 or nloc > 1000000 or parameter_count > 100)
+==========================================================================================
+Total nloc   Avg.NLOC  AvgCCN  Avg.token   Fun Cnt  Warning cnt   Fun Rt   nloc Rt
+------------------------------------------------------------------------------------------
+       437       5.9     1.6       43.3       41            0      0.00    0.00

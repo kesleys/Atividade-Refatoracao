@@ -196,35 +196,109 @@ As métricas são coletadas pelo script reproduzível
 | [lizard](https://github.com/terryyin/lizard) | 1.26.1 | NLOC, complexidade ciclomática (CCN), nº de parâmetros e comprimento de cada método |
 | [PMD](https://pmd.github.io/) | 7.9.0 | Complexidade cognitiva, NPath e violações das categorias *bestpractices*, *design* e *errorprone* |
 | `grep` / `find` (no script) | – | `catch (Exception)`, `LocalDate.now()`, imports de I/O no domínio, código comentado, testes |
-| JaCoCo | – | Cobertura de testes (a partir da introdução da suíte) |
+| JaCoCo | 0.8.12 | Cobertura de testes por pacote (instruções, ramos e linhas) |
 
 As saídas brutas ficam versionadas em [`docs/metricas/antes/`](docs/metricas/antes/)
-(código legado, commit `b991260`) e serão comparadas com `docs/metricas/depois/`.
+(código legado, commit `b991260`) e [`docs/metricas/depois/`](docs/metricas/depois/)
+(código refatorado, commit `65e533b`).
 
-### 3.2 Linha de base: código legado (antes)
+### 3.2 Comparativo: antes vs. depois da refatoração
 
-| Métrica | Antes (commit 1) | Fonte |
+| Métrica | Antes (commit 1 – `b991260`) | Depois (commit 4 – `65e533b`) | Variação | Fonte |
+|---|---|---|---|---|
+| Comprimento do método `processMonthlyBilling` | **88** linhas | **22** linhas (meta: ≤ 25) | −75,0 % | lizard |
+| NLOC do método `processMonthlyBilling` | **70** | **18** | −74,3 % | lizard |
+| Complexidade ciclomática (CCN) do método principal | **18** | **3** | −83,3 % | lizard e PMD |
+| Complexidade cognitiva do método principal | **22** (acima do limite 15) | **2** (0 alertas) | −90,9 % | PMD / análise |
+| Complexidade NPath do método principal | **2520** (acima do limite 200) | **3** (0 alertas) | −99,9 % | PMD / análise |
+| Média de CCN em todo o projeto | **18,0** | **1,6** | −91,1 % | lizard |
+| Média de NLOC por método | **70,0** (1 método) | **5,9** (41 métodos) | −91,6 % | lizard |
+| Alertas de complexidade (`CCN > 15`) | **1** | **0** | −100 % | lizard |
+| Nº de parâmetros do método principal | **8** | **1** (`BillingCommand`) | −87,5 % | lizard |
+| Nº de arquivos `.java` / tipos (produção) | **1** / **1** | **18** / **19** | modularizado | script |
+| Dependências diretas de I/O no serviço | **3** (JDBC, SMTP, relógio) / **5** imports | **0** / **0** imports | −100 % | script |
+| `LocalDate.now()` sem `Clock` | **1** | **0** | −100 % | script |
+| Blocos `catch (Exception e)` genéricos | **1** | **0** | −100 % | script e PMD |
+| Recursos JDBC não fechados (`CloseResource`) | **3** | **0** | −100 % | PMD |
+| Código morto/comentado (`// emailSender.send();`) | **1** | **0** | −100 % | script |
+| Literais mágicos de regra de negócio | **16** | **0** | −100 % | análise manual |
+| Credenciais no código-fonte | **3** (`DB_URL`, `admin`, `admin123`) | **0** (externalizadas) | −100 % | análise manual |
+| Violações PMD (*bestpractices + design + errorprone*) | **12** | **0** | −100 % | PMD |
+| Testes unitários executados | **0** | **33** (5 classes de teste) | +33 | Maven Surefire |
+| Cobertura JaCoCo (núcleo: serviço + domínio + portas) | **0 %** | **100 %** serviço / **98,6 %** domínio / **100 %** portas (66,5 % global*) | +98,6–100 % | JaCoCo |
+| Testes rodam na CI sem BD/SMTP? | **Não** | **Sim** (GitHub Actions verde em ~23 s) | ✓ | GitHub Actions |
+
+*\*A cobertura global é 66,5 % porque `com.saas.billing.infrastructure` contém os adaptadores JDBC (`JdbcCustomerRepository`, `JdbcInvoiceRepository`) e SMTP (`SmtpNotificationService`), que dependem de infraestrutura real e ficam intencionalmente fora dos testes unitários da CI.*
+
+---
+
+## 4. Arquitetura final (Portas e Adaptadores / Hexagonal)
+
+```mermaid
+flowchart LR
+    Caller["Chamador"] -->|"BillingCommand"| Service["SubscriptionBillingService - Orquestrador (22 linhas)"]
+
+    subgraph Core["Núcleo de Domínio (sem I/O)"]
+        Service --> Calc["PricingCalculator (Domínio puro)"]
+        Service --> Clock["java.time.Clock"]
+        Calc --> Money["Money (record)"]
+        Service --> Customer["Customer / Invoice / PaymentStatus"]
+    end
+
+    subgraph Ports["Portas (com.saas.billing.port)"]
+        CR["CustomerRepository"]
+        IR["InvoiceRepository"]
+        PG["PaymentGateway"]
+        NS["NotificationService"]
+    end
+
+    Service --> CR
+    Service --> IR
+    Service --> PG
+    Service --> NS
+
+    subgraph Adapters["Adaptadores (com.saas.billing.infrastructure)"]
+        JCR["JdbcCustomerRepository"] -.-> CR
+        JIR["JdbcInvoiceRepository"] -.-> IR
+        TPG["TokenPrefixPaymentGateway"] -.-> PG
+        SNS["SmtpNotificationService"] -.-> NS
+    end
+
+    subgraph Fakes["Fakes de Teste (src/test)"]
+        FCR["InMemoryCustomerRepository"] -.-> CR
+        FIR["InMemoryInvoiceRepository"] -.-> IR
+        FNS["InMemoryNotificationService"] -.-> NS
+    end
+```
+
+---
+
+## 5. Comportamentos preservados e decisões registradas
+
+1. **Comportamentos legados preservados e cobertos por testes:**
+   - Ordem exata dos descontos e encargos (fidelidade → ONG → cupom → atraso → piso em zero), verificada inclusive em 90.720 combinações na etapa 2.1.
+   - Cálculo de meses ativos ignorando o dia do mês.
+   - `WELCOME10` aplicado para `monthsActive <= 1` (incluindo datas futuras).
+   - Pagamento recusado ainda persiste fatura `FAILED` e dispara a notificação ao cliente.
+   - Cliente inexistente retorna lista de logs vazia sem persistir fatura.
+   - Cliente inativo interrompe o fluxo antes da cobrança, retornando apenas o log de cancelamento.
+2. **Mudança observável intencional:** formatação monetária padronizada para **duas casas decimais** (`R$ 85.00`, `RoundingMode.HALF_UP` aplicado uma vez ao final do cálculo), eliminando ruído binário de `double`.
+3. **Política de falhas de infraestrutura:** o `catch (Exception e)` genérico foi removido; erros de SQL ou SMTP agora propagam explicitamente via `InfrastructureException` preservando a causa original.
+4. **Parâmetro `planType`:** mantido em `BillingCommand` para preservar compatibilidade com os dados de entrada do legado, embora não participe de nenhuma regra de preço atual.
+
+---
+
+## 6. Histórico estruturado no Git
+
+O histórico da branch `main` registra a evolução passo a passo (sem commit único do tipo "código final"):
+
+| Commit | Mensagem | Etapa da atividade |
 |---|---|---|
-| Linhas do método `processMonthlyBilling` (comprimento total) | **88** (linhas 18–105) | lizard |
-| NLOC do método `processMonthlyBilling` | **70** | lizard |
-| Complexidade ciclomática do método principal | **18** | lizard e PMD |
-| Complexidade cognitiva do método principal | **22** (limite PMD: 15) | PMD |
-| Complexidade NPath (caminhos de execução) | **2520** (limite PMD: 200) | PMD |
-| Nº de parâmetros do método principal | **8** | lizard |
-| Nº de classes/records/interfaces | **1** | script |
-| Nº de métodos (média de NLOC por método) | **1** (70,0) | lizard |
-| Dependências diretas de I/O no serviço | **3** (JDBC, SMTP, relógio do sistema) e **5** imports de `java.sql`/`commons-mail` | análise manual e script |
-| `LocalDate.now()` sem `Clock` | **1** | script |
-| Blocos `catch (Exception e)` genéricos | **1** | script e PMD |
-| Recursos JDBC não fechados | **3** (2 `PreparedStatement`, 1 `ResultSet`) | PMD (`CloseResource`) |
-| Código morto/comentado | **1** (`// emailSender.send();`) | script |
-| Literais mágicos de regra de negócio | **16** (13 numéricos/cupons + `"ACTIVE"`, `"PAID"`, `"FAILED"`) | análise manual |
-| Credenciais no código-fonte | **3** constantes (URL, usuário, senha) | análise manual |
-| Violações PMD (bestpractices + design + errorprone) | **12** | PMD |
-| Testes unitários | **0** | script |
-| Cobertura de testes | **0 %** | – |
-| Testes podem rodar sem BD/SMTP? | **Não** | análise manual |
+| `b991260` | `chore: adiciona código legado base (SubscriptionBillingService)` | **Commit 1** – Código legado base (issue #1) |
+| `4f93335` | `docs: adiciona matriz de code smells e violações arquiteturais ao RELATORIO.md` | Item 1 – Diagnóstico (issue #2) |
+| `3958b8b` / `d64394f` | `docs: coleta métricas do código legado (linha de base)` | Métricas "antes" (issue #3) |
+| `fcc1c75` | `refactor: introduz Value Objects Money e BillingCommand (remove Primitive Obsession)` | **Commit 2** – Value Objects e imutabilidade (issue #4) |
+| `1dd8f7c` | `refactor: extrai portas de infraestrutura, injeta Clock e remove catch genérico` | **Commit 3** – Portas, DI, `Clock` e limpeza de erros (issues #5 e #6) |
+| `65e533b` | `refactor: extrai PricingCalculator, reduz orquestrador e valida suíte verde` | **Commit 4** – Motor de precificação, fachada ≤ 25 linhas, testes e CI (issues #7, #8 e #9) |
+| *(próximo)* | `docs: finaliza RELATORIO.md com métricas antes vs. depois e checklist final` | Entrega final – Relatório e checklist SIGAA (issues #10 e #11) |
 
-### 3.3 Comparativo antes vs. depois
-
-> A coluna "depois" será preenchida ao final da refatoração (issue #10).

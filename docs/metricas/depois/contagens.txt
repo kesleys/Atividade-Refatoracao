@@ -1,0 +1,9 @@
+Arquivos .java (produção): 18
+Classes/records/interfaces/enums: 19
+catch (Exception ...): 0
+Usos de LocalDate.now() sem Clock: 0
+Imports de java.sql/commons-mail fora de infraestrutura: 0
+Linhas comentadas com código (ex.: '// x.y();'): 0
+Arquivos de teste: 5
+Métodos @Test: 28
+Violações PMD (bestpractices+design+errorprone): 0
