@@ -74,4 +74,45 @@ negócio fora do escopo desta janela de manutenção:
 
 ## 3. Métricas: antes vs. depois
 
-> Seção a ser preenchida (issues #3 e #10).
+### 3.1 Metodologia
+
+As métricas são coletadas pelo script reproduzível
+[`scripts/metricas.sh`](scripts/metricas.sh), executado sobre `src/main/java`:
+
+| Ferramenta | Versão | O que mede |
+|---|---|---|
+| [lizard](https://github.com/terryyin/lizard) | 1.17 | NLOC, complexidade ciclomática (CCN), nº de parâmetros e comprimento de cada método |
+| [PMD](https://pmd.github.io/) | 7.9.0 | Complexidade cognitiva, NPath e violações das categorias *bestpractices*, *design* e *errorprone* |
+| `grep` / `find` (no script) | – | `catch (Exception)`, `LocalDate.now()`, imports de I/O no domínio, código comentado, testes |
+| JaCoCo | – | Cobertura de testes (a partir da introdução da suíte) |
+
+As saídas brutas ficam versionadas em [`docs/metricas/antes/`](docs/metricas/antes/)
+(código legado, commit `b991260`) e serão comparadas com `docs/metricas/depois/`.
+
+### 3.2 Linha de base: código legado (antes)
+
+| Métrica | Antes (commit 1) | Fonte |
+|---|---|---|
+| Linhas do método `processMonthlyBilling` (comprimento total) | **88** (linhas 18–105) | lizard |
+| NLOC do método `processMonthlyBilling` | **70** | lizard |
+| Complexidade ciclomática do método principal | **18** | lizard e PMD |
+| Complexidade cognitiva do método principal | **22** (limite PMD: 15) | PMD |
+| Complexidade NPath (caminhos de execução) | **2520** (limite PMD: 200) | PMD |
+| Nº de parâmetros do método principal | **8** | lizard |
+| Nº de classes/records/interfaces | **1** | script |
+| Nº de métodos (média de NLOC por método) | **1** (70,0) | lizard |
+| Dependências diretas de I/O no serviço | **3** (JDBC, SMTP, relógio do sistema) e **5** imports de `java.sql`/`commons-mail` | análise manual e script |
+| `LocalDate.now()` sem `Clock` | **1** | script |
+| Blocos `catch (Exception e)` genéricos | **1** | script e PMD |
+| Recursos JDBC não fechados | **3** (2 `PreparedStatement`, 1 `ResultSet`) | PMD (`CloseResource`) |
+| Código morto/comentado | **1** (`// emailSender.send();`) | script |
+| Literais mágicos de regra de negócio | **16** (13 numéricos/cupons + `"ACTIVE"`, `"PAID"`, `"FAILED"`) | análise manual |
+| Credenciais no código-fonte | **3** constantes (URL, usuário, senha) | análise manual |
+| Violações PMD (bestpractices + design + errorprone) | **12** | PMD |
+| Testes unitários | **0** | script |
+| Cobertura de testes | **0 %** | – |
+| Testes podem rodar sem BD/SMTP? | **Não** | análise manual |
+
+### 3.3 Comparativo antes vs. depois
+
+> A coluna "depois" será preenchida ao final da refatoração (issue #10).

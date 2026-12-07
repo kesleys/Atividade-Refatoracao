@@ -1,0 +1,13 @@
+src/main/java/com/saas/billing/SubscriptionBillingService.java:18:	UseObjectForClearerAPI:	Rather than using a lot of String arguments, consider using a container object for those values.
+src/main/java/com/saas/billing/SubscriptionBillingService.java:18:	CognitiveComplexity:	The method 'processMonthlyBilling(String, String, double, String, int, String, boolean, String)' has a cognitive complexity of 22, current threshold is 15
+src/main/java/com/saas/billing/SubscriptionBillingService.java:18:	CyclomaticComplexity:	The method 'processMonthlyBilling(String, String, double, String, int, String, boolean, String)' has a cyclomatic complexity of 18.
+src/main/java/com/saas/billing/SubscriptionBillingService.java:18:	NPathComplexity:	The method 'processMonthlyBilling(String, String, double, String, int, String, boolean, String)' has an NPath complexity of 2520, current threshold is 200
+src/main/java/com/saas/billing/SubscriptionBillingService.java:31:	AvoidLiteralsInIfCondition:	Avoid using literals in if statements
+src/main/java/com/saas/billing/SubscriptionBillingService.java:33:	AvoidLiteralsInIfCondition:	Avoid using literals in if statements
+src/main/java/com/saas/billing/SubscriptionBillingService.java:42:	LiteralsFirstInComparisons:	Position literals first in String comparisons
+src/main/java/com/saas/billing/SubscriptionBillingService.java:44:	LiteralsFirstInComparisons:	Position literals first in String comparisons
+src/main/java/com/saas/billing/SubscriptionBillingService.java:61:	CloseResource:	Ensure that resources like this PreparedStatement object are closed after use
+src/main/java/com/saas/billing/SubscriptionBillingService.java:63:	CloseResource:	Ensure that resources like this ResultSet object are closed after use
+src/main/java/com/saas/billing/SubscriptionBillingService.java:83:	CloseResource:	Ensure that resources like this PreparedStatement object are closed after use
+src/main/java/com/saas/billing/SubscriptionBillingService.java:100:	AvoidCatchingGenericException:	Avoid catching generic exceptions such as NullPointerException, RuntimeException, Exception in try-catch block
+LoosePackageCoupling	-	No packages or classes specified

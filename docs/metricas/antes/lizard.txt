@@ -1,0 +1,20 @@
+================================================
+  NLOC    CCN   token  PARAM  length  location  
+------------------------------------------------
+      70     18    545      8      88 SubscriptionBillingService::processMonthlyBilling@18-105@src/main/java/com/saas/billing/SubscriptionBillingService.java
+1 file analyzed.
+==============================================================
+NLOC    Avg.NLOC  AvgCCN  Avg.token  function_cnt    file
+--------------------------------------------------------------
+     84      70.0    18.0      545.0         1     src/main/java/com/saas/billing/SubscriptionBillingService.java
+
+===========================================================================================================
+!!!! Warnings (cyclomatic_complexity > 15 or length > 1000 or nloc > 1000000 or parameter_count > 100) !!!!
+================================================
+  NLOC    CCN   token  PARAM  length  location  
+------------------------------------------------
+      70     18    545      8      88 SubscriptionBillingService::processMonthlyBilling@18-105@src/main/java/com/saas/billing/SubscriptionBillingService.java
+==========================================================================================
+Total nloc   Avg.NLOC  AvgCCN  Avg.token   Fun Cnt  Warning cnt   Fun Rt   nloc Rt
+------------------------------------------------------------------------------------------
+        84      70.0    18.0      545.0        1            1      1.00    1.00
