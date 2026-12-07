@@ -70,7 +70,45 @@ negócio fora do escopo desta janela de manutenção:
 
 ## 2. Refatoração
 
-> Seção a ser preenchida nas próximas etapas (issues #4 a #8).
+### 2.1 Eliminação de Primitive Obsession e Imutabilidade (commit 2)
+
+| Operação do catálogo (Fowler) | Onde | Atalho equivalente na IDE (IntelliJ IDEA) |
+|---|---|---|
+| *Replace Primitive with Object* | `double basePrice/calculatedPrice/penalty/dailyInterest` → [`Money`](src/main/java/com/saas/billing/domain/Money.java) | `Refactor → Type Migration` (`Ctrl+Shift+F6`) |
+| *Introduce Parameter Object* | 8 parâmetros de `processMonthlyBilling` → [`BillingCommand`](src/main/java/com/saas/billing/domain/BillingCommand.java) | `Refactor → Introduce Parameter Object` |
+| *Change Function Declaration* (mantendo a assinatura antiga como *delegate*) | `processMonthlyBilling(String, ..., String)` → `processMonthlyBilling(BillingCommand)` | `Refactor → Change Signature` (`Ctrl+F6`) |
+| *Encapsulate Conditional* | `promoCode != null && !promoCode.trim().isEmpty()` → `BillingCommand.hasPromoCode()` | `Extract Method` (`Ctrl+Alt+M`) + `Move` (`F6`) |
+
+**Decisões de projeto**
+
+- `Money` é um `record` imutável sobre `BigDecimal`. As operações (`plus`,
+  `minus`, `times`, `nonNegative`) devolvem sempre uma nova instância. A
+  igualdade é por valor numérico (`10.0 == 10.00`).
+- **O arredondamento fica encapsulado** em `Money.roundedToCents()` (2 casas,
+  `HALF_UP`, o arredondamento comercial) e é aplicado **uma única vez**, ao
+  final do cálculo. As contas intermediárias são exatas, o que evita erro
+  acumulado.
+- `BillingCommand` recebe a data já como `LocalDate`, e não mais como `String`.
+  A assinatura antiga foi mantida, marcada como `@Deprecated`, e apenas delega
+  para a nova, para não quebrar nenhum chamador.
+
+**Verificação de equivalência numérica**
+
+O cálculo novo foi comparado com a fórmula legada em **90.720 combinações** de
+entrada (10 preços × 9 tempos de assinatura × ONG/não ONG × 7 cupons ×
+12 meses × 6 atrasos):
+
+- Valor **antes do arredondamento**: **0 divergências** (diferença < 10⁻⁹ em
+  todos os casos). As regras de negócio foram preservadas.
+- Valor **arredondado em centavos**: em 918 casos (1 %) o `double` do legado
+  arredondaria errado por erro binário. Exemplo: 49,90 com 30 dias de atraso
+  dá exatamente **52,395**, que o `double` guarda como `52.394999999999996`.
+  Com `Money` o resultado é 52,40, o correto pelo arredondamento comercial.
+
+**Mudança observável intencional:** as mensagens de log, o texto do e-mail e o
+valor gravado na fatura passam a usar **duas casas decimais**
+(`R$ 85.0` → `R$ 85.00`; `R$ 84.9915` → `R$ 84.99`). Essa mudança foi aprovada
+como correção de apresentação de valores monetários.
 
 ## 3. Métricas: antes vs. depois
 
